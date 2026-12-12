@@ -3,21 +3,30 @@ package com.omer.iptv
 import android.app.PictureInPictureParams
 import android.content.SharedPreferences
 import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.StateListDrawable
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.text.Editable
+import android.text.TextUtils
 import android.text.TextWatcher
+import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
-import android.widget.ArrayAdapter
+import android.widget.BaseAdapter
 import android.widget.Button
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ListView
+import android.widget.TextClock
+import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
@@ -37,36 +46,57 @@ import java.net.URL
 data class Ch(val name: String, val url: String, val group: String, val radio: Boolean = false)
 
 class MainActivity : AppCompatActivity() {
-    // Ana liste: her açılışta buradan indirilir
     private val m3uUrl = "https://raw.githubusercontent.com/omerbaki13-cell/ip/refs/heads/main/boncuk.m3u"
 
     private val all = ArrayList<Ch>()
     private val shown = ArrayList<Ch>()
-    private val labels = ArrayList<String>()
+    private var favSet = HashSet<String>()
+    private val tabBtns = LinkedHashMap<String, Button>()
     private var tab = "ALL"
     private var query = ""
     private var cur: Ch? = null
     private var resize = 0
+    private val handler = Handler(Looper.getMainLooper())
 
     private lateinit var prefs: SharedPreferences
     private lateinit var panel: LinearLayout
     private lateinit var tabs: LinearLayout
     private lateinit var list: ListView
-    private lateinit var adapter: ArrayAdapter<String>
+    private lateinit var banner: LinearLayout
+    private lateinit var bannerName: TextView
+    private lateinit var bannerSub: TextView
     private lateinit var playerView: PlayerView
     private lateinit var player: ExoPlayer
+
+    private val rows = object : BaseAdapter() {
+        override fun getCount() = shown.size
+        override fun getItem(position: Int): Any = shown[position]
+        override fun getItemId(position: Int) = position.toLong()
+        override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View = row(shown[position])
+    }
+
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+
+    private fun rounded(color: String, r: Int): GradientDrawable {
+        val g = GradientDrawable()
+        g.setColor(Color.parseColor(color))
+        g.cornerRadius = dp(r).toFloat()
+        return g
+    }
+
+    private fun lp(): LinearLayout.LayoutParams {
+        val p = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        p.setMargins(dp(4), dp(4), dp(4), dp(4))
+        return p
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         prefs = getSharedPreferences("iptv", MODE_PRIVATE)
 
-        val ds = DefaultHttpDataSource.Factory()
-            .setUserAgent("Mozilla/5.0")
-            .setAllowCrossProtocolRedirects(true)
-        player = ExoPlayer.Builder(this)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(ds))
-            .build()
+        val ds = DefaultHttpDataSource.Factory().setUserAgent("Mozilla/5.0").setAllowCrossProtocolRedirects(true)
+        player = ExoPlayer.Builder(this).setMediaSourceFactory(DefaultMediaSourceFactory(ds)).build()
         player.setWakeMode(C.WAKE_MODE_NETWORK)
         player.addListener(object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
@@ -78,45 +108,190 @@ class MainActivity : AppCompatActivity() {
         playerView.useController = false
         playerView.player = player
 
+        // Yan panel: başlık, kategori çipleri, arama, kanal listesi
+        val title = TextView(this)
+        title.text = "Kendi IPTV"
+        title.textSize = 20f
+        title.typeface = Typeface.DEFAULT_BOLD
+        title.setTextColor(Color.parseColor("#E0B862"))
+        title.setPadding(dp(16), dp(14), dp(16), dp(4))
+
         tabs = LinearLayout(this)
         val sc = HorizontalScrollView(this)
+        sc.isHorizontalScrollBarEnabled = false
         sc.addView(tabs)
 
         val search = EditText(this)
-        search.hint = "Ara..."
+        search.hint = "Kanal ara..."
         search.setSingleLine()
+        search.textSize = 14f
         search.setTextColor(Color.WHITE)
-        search.setHintTextColor(Color.GRAY)
+        search.setHintTextColor(Color.parseColor("#8FA3BF"))
+        search.background = rounded("#1B3A63", 12)
+        search.setPadding(dp(14), dp(10), dp(14), dp(10))
         search.addTextChangedListener(object : TextWatcher {
             override fun afterTextChanged(s: Editable?) { query = s.toString(); refresh() }
             override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
             override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
         })
+        val sp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        sp.setMargins(dp(12), dp(4), dp(12), dp(8))
 
-        adapter = ArrayAdapter(this, android.R.layout.simple_list_item_1, labels)
         list = ListView(this)
-        list.adapter = adapter
+        list.adapter = rows
+        list.divider = null
+        list.dividerHeight = 0
+        list.selector = rounded("#254A78", 12)
+        list.setPadding(dp(8), 0, dp(8), dp(8))
+        list.clipToPadding = false
         list.setOnItemClickListener { _, _, i, _ -> play(shown[i]) }
-        // Uzun bas (kumandada OK'a uzun bas) = favori ekle/çıkar
         list.setOnItemLongClickListener { _, _, i, _ -> toggleFav(shown[i]); true }
 
         panel = LinearLayout(this)
         panel.orientation = LinearLayout.VERTICAL
-        panel.setBackgroundColor(Color.argb(215, 0, 0, 0))
+        val bg = GradientDrawable()
+        bg.setColor(Color.parseColor("#E6000000"))
+        val r = dp(16).toFloat()
+        bg.cornerRadii = floatArrayOf(0f, 0f, r, r, r, r, 0f, 0f)
+        panel.background = bg
+        panel.addView(title)
         panel.addView(sc)
-        panel.addView(search)
+        panel.addView(search, sp)
         panel.addView(list, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+
+        // Sağ üst saat
+        val clock = TextClock(this)
+        clock.format24Hour = "HH:mm"
+        clock.format12Hour = "HH:mm"
+        clock.textSize = 30f
+        clock.typeface = Typeface.DEFAULT_BOLD
+        clock.setTextColor(Color.WHITE)
+        clock.setShadowLayer(8f, 0f, 2f, Color.BLACK)
+
+        // Kanal bilgi kartı (kanal değişince birkaç saniye görünür)
+        bannerName = TextView(this)
+        bannerName.textSize = 22f
+        bannerName.typeface = Typeface.DEFAULT_BOLD
+        bannerName.setTextColor(Color.WHITE)
+        bannerSub = TextView(this)
+        bannerSub.textSize = 12f
+        bannerSub.setTextColor(Color.parseColor("#9FB3CC"))
+        banner = LinearLayout(this)
+        banner.orientation = LinearLayout.VERTICAL
+        banner.background = rounded("#B3000000", 16)
+        banner.setPadding(dp(20), dp(12), dp(20), dp(12))
+        banner.visibility = View.GONE
+        banner.addView(bannerName)
+        banner.addView(bannerSub)
 
         val root = FrameLayout(this)
         root.setBackgroundColor(Color.BLACK)
-        root.addView(playerView, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-        val w = (400 * resources.displayMetrics.density).toInt()
-        root.addView(panel, FrameLayout.LayoutParams(w, ViewGroup.LayoutParams.MATCH_PARENT))
+        val mp = ViewGroup.LayoutParams.MATCH_PARENT
+        root.addView(playerView, FrameLayout.LayoutParams(mp, mp))
+        val cp = FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END)
+        cp.setMargins(0, dp(16), dp(24), 0)
+        root.addView(clock, cp)
+        val bp = FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.START)
+        bp.setMargins(dp(32), 0, 0, dp(40))
+        root.addView(banner, bp)
+        root.addView(panel, FrameLayout.LayoutParams(dp(420), mp))
         setContentView(root)
         list.requestFocus()
 
         rebuildTabs()
         loadList()
+    }
+
+    private fun row(c: Ch): View {
+        val r = LinearLayout(this)
+        r.gravity = Gravity.CENTER_VERTICAL
+        r.setPadding(dp(10), dp(8), dp(10), dp(8))
+        val badge = TextView(this)
+        badge.text = c.name.take(1).uppercase()
+        badge.gravity = Gravity.CENTER
+        badge.textSize = 16f
+        badge.typeface = Typeface.DEFAULT_BOLD
+        badge.setTextColor(Color.WHITE)
+        badge.background = rounded("#1B3A63", 12)
+        r.addView(badge, LinearLayout.LayoutParams(dp(40), dp(40)))
+        val col = LinearLayout(this)
+        col.orientation = LinearLayout.VERTICAL
+        col.setPadding(dp(12), 0, dp(8), 0)
+        val n = TextView(this)
+        n.text = c.name
+        n.textSize = 14f
+        n.setTextColor(Color.WHITE)
+        n.isSingleLine = true
+        n.ellipsize = TextUtils.TruncateAt.END
+        val g = TextView(this)
+        g.text = if (c.radio) "Radyo" else c.group
+        g.textSize = 11f
+        g.setTextColor(Color.parseColor("#9FB3CC"))
+        g.isSingleLine = true
+        col.addView(n)
+        col.addView(g)
+        r.addView(col, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        if (c.url in favSet) {
+            val s = TextView(this)
+            s.text = "★"
+            s.textSize = 16f
+            s.setTextColor(Color.parseColor("#FFC107"))
+            r.addView(s)
+        }
+        return r
+    }
+
+    private fun chipBg(sel: Boolean): StateListDrawable {
+        fun shape(fill: String, stroke: String, w: Int): GradientDrawable {
+            val g = rounded(fill, 12)
+            g.setStroke(dp(w), Color.parseColor(stroke))
+            return g
+        }
+        val st = StateListDrawable()
+        st.addState(intArrayOf(android.R.attr.state_focused), shape("#254A78", "#FFFFFF", 2))
+        st.addState(intArrayOf(), if (sel) shape("#2E6BB0", "#4F8FD6", 1) else shape("#1B3A63", "#2A4F80", 1))
+        return st
+    }
+
+    private fun chip(label: String): Button {
+        val b = Button(this)
+        b.text = label
+        b.isAllCaps = false
+        b.textSize = 13f
+        b.setTextColor(Color.WHITE)
+        b.minimumHeight = 0
+        b.minimumWidth = 0
+        b.setPadding(dp(14), dp(8), dp(14), dp(8))
+        b.background = chipBg(false)
+        return b
+    }
+
+    private fun paintTabs() {
+        for ((k, b) in tabBtns) b.background = chipBg(k == tab)
+    }
+
+    private fun rebuildTabs() {
+        tabs.removeAllViews()
+        tabBtns.clear()
+        fun addTab(key: String, label: String) {
+            val b = chip(label)
+            b.setOnClickListener { tab = key; paintTabs(); refresh() }
+            tabs.addView(b, lp())
+            tabBtns[key] = b
+        }
+        fun addAct(label: String, f: () -> Unit) {
+            val b = chip(label)
+            b.setOnClickListener { f() }
+            tabs.addView(b, lp())
+        }
+        addTab("FAV", "★ Favoriler")
+        addTab("ALL", "Tümü")
+        all.filter { !it.radio }.map { it.group }.filter { it.isNotBlank() }.distinct().forEach { g -> addTab(g, g) }
+        addTab("RADYO", "Radyo")
+        addAct("+ Liste") { addListDialog() }
+        addAct("Yenile") { loadList() }
+        addAct("En/Boy") { toggleResize() }
+        paintTabs()
     }
 
     private fun favs(): HashSet<String> = HashSet(prefs.getStringSet("fav", emptySet()) ?: emptySet())
@@ -129,38 +304,18 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun refresh() {
-        val fav = favs()
+        favSet = favs()
         shown.clear()
         shown.addAll(all.filter { c ->
             val inTab = when (tab) {
-                "FAV" -> c.url in fav
+                "FAV" -> c.url in favSet
                 "ALL" -> !c.radio
                 "RADYO" -> c.radio
                 else -> !c.radio && c.group == tab
             }
             inTab && c.name.contains(query, ignoreCase = true)
         })
-        labels.clear()
-        labels.addAll(shown.map { (if (it.url in fav) "★ " else "") + it.name })
-        adapter.notifyDataSetChanged()
-    }
-
-    private fun rebuildTabs() {
-        tabs.removeAllViews()
-        fun add(label: String, onClick: () -> Unit) {
-            val b = Button(this)
-            b.text = label
-            b.setOnClickListener { onClick() }
-            tabs.addView(b)
-        }
-        add("★ Favoriler") { tab = "FAV"; refresh() }
-        add("Tümü") { tab = "ALL"; refresh() }
-        all.filter { !it.radio }.map { it.group }.filter { it.isNotBlank() }.distinct()
-            .forEach { g -> add(g) { tab = g; refresh() } }
-        add("Radyo") { tab = "RADYO"; refresh() }
-        add("+ Liste") { addListDialog() }
-        add("Yenile") { loadList() }
-        add("En/Boy") { toggleResize() }
+        rows.notifyDataSetChanged()
     }
 
     private fun toggleResize() {
@@ -268,21 +423,26 @@ class MainActivity : AppCompatActivity() {
         }.start()
     }
 
+    private fun showBanner(c: Ch) {
+        bannerName.text = c.name
+        bannerSub.text = if (c.radio) "Radyo" else c.group
+        banner.visibility = View.VISIBLE
+        handler.removeCallbacksAndMessages(null)
+        handler.postDelayed({ banner.visibility = View.GONE }, 3500)
+    }
+
     private fun play(c: Ch) {
         cur = c
         player.setMediaItem(MediaItem.fromUri(c.url))
         player.prepare()
         player.play()
         if (!c.radio) panel.visibility = View.GONE
+        showBanner(c)
     }
 
     private fun step(d: Int) {
         val i = shown.indexOf(cur)
-        if (i >= 0 && shown.isNotEmpty()) {
-            val n = (i + d + shown.size) % shown.size
-            play(shown[n])
-            Toast.makeText(this, shown[n].name, Toast.LENGTH_SHORT).show()
-        }
+        if (i >= 0 && shown.isNotEmpty()) play(shown[(i + d + shown.size) % shown.size])
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
@@ -293,6 +453,7 @@ class MainActivity : AppCompatActivity() {
                 KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_MENU,
                 KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> {
                     panel.visibility = View.VISIBLE
+                    banner.visibility = View.GONE
                     list.setSelection(maxOf(0, shown.indexOf(cur)))
                     list.requestFocus()
                     return true
@@ -312,12 +473,12 @@ class MainActivity : AppCompatActivity() {
     override fun onStop() {
         super.onStop()
         val pip = Build.VERSION.SDK_INT >= 24 && isInPictureInPictureMode
-        // Radyo arka planda çalmaya devam eder
         if (cur?.radio != true && !pip) player.pause()
     }
 
     override fun onDestroy() {
         super.onDestroy()
+        handler.removeCallbacksAndMessages(null)
         player.release()
     }
 }
