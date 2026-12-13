@@ -1,0 +1,19 @@
+{
+  "name": "Spacetoon Türkiye",
+  "version": "1.0.0",
+  "description": "Spacetoon Türkiye canlı kanal eklentisi",
+  "scrapers": [
+    {
+      "id": "spacetoon-tr",
+      "name": "Spacetoon Türkiye (Canlı)",
+      "description": "Spacetoon Türkiye canlı yayın",
+      "version": "1.0.0",
+      "author": "Sen",
+      "supportedTypes": ["movie", "tv"],
+      "filename": "providers/spacetoon-tr.js",
+      "enabled": true,
+      "formats": ["m3u8"],
+      "logo": "https://framerusercontent.com/images/ReB3oev9jjhOmMdDacBmsgFMTC8.png"
+    }
+  ]
+}
