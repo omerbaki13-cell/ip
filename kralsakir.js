@@ -1,0 +1,178 @@
+// Kral Şakir - Nuvio sağlayıcısı (YouTube resmi kanalı)
+// Çalışma ortamı: Nuvio QuickJS (fetch var, Node yok)
+
+var CONFIG = {
+  // Resmi kanalın @handle'ı. Yanlışsa kanal sayfasındaki adresi buraya yaz.
+  CHANNEL_HANDLE: "@KralSakirResmi",
+  // Biliyorsan doğrudan UC... kanal kimliğini yaz, handle çözümlemesi atlanır.
+  CHANNEL_ID: "",
+  // Nuvio'da Kral Şakir dizisinin TMDB kimlikleri (themoviedb.org/tv/XXXX adresindeki sayı).
+  TMDB_IDS: [204990],
+  // TMDB_IDS boşsa isimle eşleştirmek için kendi TMDB anahtarını yazabilirsin.
+  TMDB_API_KEY: "",
+  MAX_PAGES: 40 // her sayfa ~30 video
+};
+
+var YT = "https://www.youtube.com/youtubei/v1";
+var WEB_CTX = { client: { clientName: "WEB", clientVersion: "2.20250101.00.00", hl: "tr", gl: "TR" } };
+var cache = { videos: null };
+
+function post(path, body, headers) {
+  return fetch(YT + path + "?prettyPrint=false", {
+    method: "POST",
+    headers: Object.assign({ "Content-Type": "application/json" }, headers || {}),
+    body: JSON.stringify(body)
+  }).then(function (r) { return r.json(); });
+}
+
+function walk(node, fn) {
+  if (!node || typeof node !== "object") return;
+  fn(node);
+  if (Array.isArray(node)) { for (var i = 0; i < node.length; i++) walk(node[i], fn); return; }
+  for (var k in node) walk(node[k], fn);
+}
+
+function resolveChannelId() {
+  if (CONFIG.CHANNEL_ID) return Promise.resolve(CONFIG.CHANNEL_ID);
+  return post("/navigation/resolve_url", {
+    context: WEB_CTX,
+    url: "https://www.youtube.com/" + CONFIG.CHANNEL_HANDLE
+  }).then(function (d) {
+    var id = d && d.endpoint && d.endpoint.browseEndpoint && d.endpoint.browseEndpoint.browseId;
+    if (!id) throw new Error("Kanal bulunamadı: " + CONFIG.CHANNEL_HANDLE);
+    return id;
+  });
+}
+
+function parseVideos(data, out, state) {
+  walk(data, function (n) {
+    if (n.videoRenderer && n.videoRenderer.videoId) {
+      var v = n.videoRenderer;
+      var title = v.title && v.title.runs ? v.title.runs.map(function (r) { return r.text; }).join("") : "";
+      if (!state.seen[v.videoId]) { state.seen[v.videoId] = 1; out.push({ id: v.videoId, title: title }); }
+    }
+    if (n.continuationCommand && n.continuationCommand.token) state.token = n.continuationCommand.token;
+  });
+}
+
+function listVideos() {
+  if (cache.videos) return Promise.resolve(cache.videos);
+  var out = [], state = { seen: {}, token: null };
+  return resolveChannelId().then(function (channelId) {
+    // "Videolar" sekmesi
+    return post("/browse", { context: WEB_CTX, browseId: channelId, params: "EgZ2aWRlb3PyBgQKAjoA" });
+  }).then(function (first) {
+    parseVideos(first, out, state);
+    var page = 1;
+    function next() {
+      if (!state.token || page >= CONFIG.MAX_PAGES) return Promise.resolve();
+      var t = state.token; state.token = null; page++;
+      return post("/browse", { context: WEB_CTX, continuation: t }).then(function (d) {
+        parseVideos(d, out, state);
+        return next();
+      });
+    }
+    return next();
+  }).then(function () {
+    out.reverse(); // eskiden yeniye
+    cache.videos = out;
+    return out;
+  });
+}
+
+function getPlayable(videoId) {
+  // iOS istemcisi çoğu zaman doğrudan oynatılabilir bağlantı döndürür
+  var ua = "com.google.ios.youtube/19.45.4 (iPhone16,2; U; CPU iOS 18_1_0 like Mac OS X;)";
+  return post("/player", {
+    context: { client: { clientName: "IOS", clientVersion: "19.45.4", deviceModel: "iPhone16,2",
+      osName: "iPhone", osVersion: "18.1.0.22B83", hl: "tr", gl: "TR" } },
+    videoId: videoId,
+    contentCheckOk: true,
+    racyCheckOk: true
+  }, { "User-Agent": ua }).then(function (d) {
+    var res = [];
+    var sd = d && d.streamingData;
+    if (!sd) return res;
+    if (sd.hlsManifestUrl) res.push({ url: sd.hlsManifestUrl, quality: "Auto (HLS)", ua: ua });
+    (sd.formats || []).forEach(function (f) {
+      if (f.url) res.push({ url: f.url, quality: f.qualityLabel || "mp4", ua: ua });
+    });
+    return res;
+  });
+}
+
+function tmdb(path) {
+  return fetch("https://api.themoviedb.org/3" + path + (path.indexOf("?") > -1 ? "&" : "?") +
+    "api_key=" + CONFIG.TMDB_API_KEY + "&language=tr-TR").then(function (r) { return r.json(); });
+}
+
+function isKralSakir(tmdbId) {
+  if (CONFIG.TMDB_IDS.indexOf(Number(tmdbId)) > -1) return Promise.resolve(true);
+  if (!CONFIG.TMDB_API_KEY) return Promise.resolve(false);
+  return tmdb("/tv/" + tmdbId).then(function (d) {
+    return /kral\s*şakir|king\s*shakir/i.test((d.name || "") + " " + (d.original_name || ""));
+  }).catch(function () { return false; });
+}
+
+function norm(s) {
+  return (s || "").toLowerCase().replace(/[^a-z0-9çğıöşü ]/g, " ").replace(/\s+/g, " ").trim();
+}
+
+function pickVideo(videos, tmdbId, season, episode) {
+  // 1) TMDB bölüm adıyla eşleştir  2) olmazsa sezon/bölüm sırasına göre tahmin et
+  var byName = Promise.resolve(null);
+  if (CONFIG.TMDB_API_KEY && season && episode) {
+    byName = tmdb("/tv/" + tmdbId + "/season/" + season + "/episode/" + episode).then(function (e) {
+      var name = norm(e && e.name);
+      if (!name) return null;
+      for (var i = 0; i < videos.length; i++) if (norm(videos[i].title).indexOf(name) > -1) return videos[i];
+      return null;
+    }).catch(function () { return null; });
+  }
+  return byName.then(function (hit) {
+    if (hit) return hit;
+    // Başlıkta "Sezon X Bölüm Y" geçiyorsa onu dene
+    var re = new RegExp("(?:^|\\D)" + season + "\\.?\\s*sezon.*?" + episode + "\\.?\\s*bölüm", "i");
+    for (var i = 0; i < videos.length; i++) if (re.test(videos[i].title)) return videos[i];
+    // Son çare: tüm videolar arasında sıralı tahmin (sezon başına ~26 bölüm)
+    var idx = ((season || 1) - 1) * 26 + ((episode || 1) - 1);
+    return videos[Math.min(idx, videos.length - 1)] || null;
+  });
+}
+
+function toStream(v, p, label) {
+  return {
+    name: "Kral Şakir",
+    title: label + " • " + p.quality,
+    url: p.url,
+    quality: p.quality,
+    headers: { "User-Agent": p.ua }
+  };
+}
+
+function getStreams(tmdbId, mediaType, seasonNum, episodeNum) {
+  return isKralSakir(tmdbId).then(function (ok) {
+    if (!ok) return [];
+    return listVideos().then(function (videos) {
+      if (!videos.length) return [];
+      var pick;
+      if (mediaType === "tv") pick = pickVideo(videos, tmdbId, seasonNum, episodeNum);
+      else pick = Promise.resolve(videos[0]);
+      return pick.then(function (v) {
+        if (!v) return [];
+        return getPlayable(v.id).then(function (ps) {
+          return ps.map(function (p) { return toStream(v, p, v.title); });
+        });
+      });
+    });
+  }).catch(function (e) {
+    console.log("[KralSakir] hata: " + (e && e.message ? e.message : e));
+    return [];
+  });
+}
+
+if (typeof module !== "undefined" && module.exports) {
+  module.exports = { getStreams: getStreams, listVideos: listVideos };
+} else {
+  global.getStreams = getStreams;
+}

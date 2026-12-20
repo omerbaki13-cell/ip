@@ -1,19 +1,18 @@
 {
-  "name": "Spacetoon Türkiye",
+  "name": "Kral Şakir Nuvio Eklentisi",
   "version": "1.0.0",
-  "description": "Spacetoon Türkiye canlı kanal eklentisi",
   "scrapers": [
     {
-      "id": "spacetoon-tr",
-      "name": "Spacetoon Türkiye (Canlı)",
-      "description": "Spacetoon Türkiye canlı yayın",
+      "id": "kralsakir",
+      "name": "Kral Şakir (YouTube)",
+      "description": "Resmi Kral Şakir YouTube kanalındaki tüm videolar",
       "version": "1.0.0",
-      "author": "Sen",
+      "author": "",
       "supportedTypes": ["movie", "tv"],
-      "filename": "providers/spacetoon-tr.js",
+      "filename": "providers/kralsakir.js",
       "enabled": true,
-      "formats": ["m3u8"],
-      "logo": "https://framerusercontent.com/images/ReB3oev9jjhOmMdDacBmsgFMTC8.png"
+      "formats": ["mp4", "m3u8"],
+      "contentLanguage": ["tr"]
     }
   ]
 }
