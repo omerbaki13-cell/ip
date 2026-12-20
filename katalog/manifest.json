@@ -1,13 +1,26 @@
 {
   "id": "tr.kralsakir.katalog",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "name": "Kral Şakir Katalog",
-  "description": "Kral Şakir dizisini ana sayfaya ekler",
-  "resources": ["catalog"],
-  "types": ["series"],
-  "idPrefixes": ["tmdb:"],
-  "catalogs": [
-    { "type": "series", "id": "kralsakir", "name": "Kral Şakir" }
+  "description": "Kral Şakir dizisi ve bölümleri (YouTube)",
+  "resources": [
+    "catalog",
+    "meta"
   ],
-  "behaviorHints": { "configurable": false }
+  "types": [
+    "series"
+  ],
+  "idPrefixes": [
+    "kralsakir"
+  ],
+  "catalogs": [
+    {
+      "type": "series",
+      "id": "kralsakir",
+      "name": "Kral Şakir"
+    }
+  ],
+  "behaviorHints": {
+    "configurable": false
+  }
 }
