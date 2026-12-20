@@ -10,6 +10,8 @@ var CONFIG = {
   TMDB_IDS: [204990],
   // TMDB_IDS boşsa isimle eşleştirmek için kendi TMDB anahtarını yazabilirsin.
   TMDB_API_KEY: "",
+  // true iken eşleşmeyen her sayfada TMDB kimliğini kaynak olarak gösterir (teşhis için). Sorun bitince false yap.
+  DEBUG_SHOW_ID: true,
   MAX_PAGES: 40 // her sayfa ~30 video
 };
 
@@ -172,7 +174,7 @@ function diag(msg) {
 function getStreams(tmdbId, mediaType, seasonNum, episodeNum) {
   DEBUG = [];
   return isKralSakir(tmdbId).then(function (ok) {
-    if (!ok) return [];
+    if (!ok) return CONFIG.DEBUG_SHOW_ID ? diag("Eşleşmedi. Bu sayfanın TMDB kimliği: " + tmdbId + " (" + mediaType + ")") : [];
     return listVideos().then(function (videos) {
       if (!videos.length) return diag("Kanalda video bulunamadı (" + CONFIG.CHANNEL_HANDLE + ")");
       var pick;
