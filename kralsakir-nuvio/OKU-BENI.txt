@@ -1,0 +1,14 @@
+KRAL SAKIR - NUVIO
+
+Klasor yapisi (GitHub'daki "ip" deposuna aynen koy):
+  manifest.json                          -> Plugin deposu (Plugin'ler ekranina bu adres)
+  providers/kralsakir.js                 -> Plugin kodu
+  katalog/manifest.json                  -> Katalog eklentisi (Eklentiler ekranina bu adres)
+  katalog/catalog/series/kralsakir.json  -> Ana sayfa satiri
+  katalog/meta/series/kralsakir.json     -> 245 bolum + YouTube linkleri
+
+Adresler:
+  Plugin:  https://omerbaki13-cell.github.io/ip/manifest.json
+  Katalog: https://omerbaki13-cell.github.io/ip/katalog/manifest.json
+
+Resim eklemek icin: katalog/poster.jpg yukle, sonra catalog ve meta dosyalarina "poster" satiri ekle.

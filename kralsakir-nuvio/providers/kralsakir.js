@@ -11,7 +11,7 @@ var CONFIG = {
   // TMDB_IDS boşsa isimle eşleştirmek için kendi TMDB anahtarını yazabilirsin.
   TMDB_API_KEY: "",
   // true iken eşleşmeyen her sayfada TMDB kimliğini kaynak olarak gösterir (teşhis için). Sorun bitince false yap.
-  DEBUG_SHOW_ID: true,
+  DEBUG_SHOW_ID: false,
   MAX_PAGES: 40 // her sayfa ~30 video
 };
 
