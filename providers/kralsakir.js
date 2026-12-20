@@ -80,25 +80,40 @@ function listVideos() {
   });
 }
 
-function getPlayable(videoId) {
-  // iOS istemcisi çoğu zaman doğrudan oynatılabilir bağlantı döndürür
-  var ua = "com.google.ios.youtube/19.45.4 (iPhone16,2; U; CPU iOS 18_1_0 like Mac OS X;)";
-  return post("/player", {
-    context: { client: { clientName: "IOS", clientVersion: "19.45.4", deviceModel: "iPhone16,2",
-      osName: "iPhone", osVersion: "18.1.0.22B83", hl: "tr", gl: "TR" } },
-    videoId: videoId,
-    contentCheckOk: true,
-    racyCheckOk: true
-  }, { "User-Agent": ua }).then(function (d) {
+var DEBUG = [];
+
+var CLIENTS = [
+  { ua: "com.google.android.apps.youtube.vr.oculus/1.60.19 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip",
+    ctx: { clientName: "ANDROID_VR", clientVersion: "1.60.19", deviceMake: "Oculus", deviceModel: "Quest 3",
+           osName: "Android", osVersion: "12L", androidSdkVersion: 32, hl: "tr", gl: "TR" } },
+  { ua: "com.google.ios.youtube/19.45.4 (iPhone16,2; U; CPU iOS 18_1_0 like Mac OS X;)",
+    ctx: { clientName: "IOS", clientVersion: "19.45.4", deviceModel: "iPhone16,2",
+           osName: "iPhone", osVersion: "18.1.0.22B83", hl: "tr", gl: "TR" } }
+];
+
+function tryClient(videoId, c) {
+  return post("/player", { context: { client: c.ctx }, videoId: videoId, contentCheckOk: true, racyCheckOk: true },
+    { "User-Agent": c.ua }).then(function (d) {
     var res = [];
     var sd = d && d.streamingData;
-    if (!sd) return res;
-    if (sd.hlsManifestUrl) res.push({ url: sd.hlsManifestUrl, quality: "Auto (HLS)", ua: ua });
+    var st = d && d.playabilityStatus ? d.playabilityStatus.status + " " + (d.playabilityStatus.reason || "") : "yanıt yok";
+    if (!sd) { DEBUG.push(c.ctx.clientName + ": " + st); return res; }
+    if (sd.hlsManifestUrl) res.push({ url: sd.hlsManifestUrl, quality: "Auto (HLS)", ua: c.ua });
     (sd.formats || []).forEach(function (f) {
-      if (f.url) res.push({ url: f.url, quality: f.qualityLabel || "mp4", ua: ua });
+      if (f.url) res.push({ url: f.url, quality: f.qualityLabel || "mp4", ua: c.ua });
     });
+    if (!res.length) DEBUG.push(c.ctx.clientName + ": doğrudan bağlantı yok (" + st + ")");
     return res;
-  });
+  }).catch(function (e) { DEBUG.push(c.ctx.clientName + ": " + (e && e.message ? e.message : e)); return []; });
+}
+
+function getPlayable(videoId) {
+  var i = 0;
+  function next() {
+    if (i >= CLIENTS.length) return Promise.resolve([]);
+    return tryClient(videoId, CLIENTS[i++]).then(function (r) { return r.length ? r : next(); });
+  }
+  return next();
 }
 
 function tmdb(path) {
@@ -150,24 +165,31 @@ function toStream(v, p, label) {
   };
 }
 
+function diag(msg) {
+  return [{ name: "Kral Şakir", title: "⚠ " + msg, url: "https://invalid.local/diag", quality: "diag" }];
+}
+
 function getStreams(tmdbId, mediaType, seasonNum, episodeNum) {
+  DEBUG = [];
   return isKralSakir(tmdbId).then(function (ok) {
     if (!ok) return [];
     return listVideos().then(function (videos) {
-      if (!videos.length) return [];
+      if (!videos.length) return diag("Kanalda video bulunamadı (" + CONFIG.CHANNEL_HANDLE + ")");
       var pick;
       if (mediaType === "tv") pick = pickVideo(videos, tmdbId, seasonNum, episodeNum);
       else pick = Promise.resolve(videos[0]);
       return pick.then(function (v) {
-        if (!v) return [];
+        if (!v) return diag("Bölüm eşleşmedi");
         return getPlayable(v.id).then(function (ps) {
+          if (!ps.length) return diag("Oynatma bağlantısı alınamadı: " + DEBUG.join(" | "));
           return ps.map(function (p) { return toStream(v, p, v.title); });
         });
       });
     });
   }).catch(function (e) {
-    console.log("[KralSakir] hata: " + (e && e.message ? e.message : e));
-    return [];
+    var m = e && e.message ? e.message : String(e);
+    console.log("[KralSakir] hata: " + m);
+    return diag("Hata: " + m);
   });
 }
 
