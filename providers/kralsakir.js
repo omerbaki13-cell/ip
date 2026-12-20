@@ -1,92 +1,13 @@
-// Kral Şakir - Nuvio sağlayıcısı (YouTube resmi kanalı)
-// Çalışma ortamı: Nuvio QuickJS (fetch var, Node yok)
-
 var CONFIG = {
-  // Resmi kanalın @handle'ı. Yanlışsa kanal sayfasındaki adresi buraya yaz.
-  CHANNEL_HANDLE: "@KralSakirResmi",
-  // Biliyorsan doğrudan UC... kanal kimliğini yaz, handle çözümlemesi atlanır.
-  CHANNEL_ID: "",
-  // Nuvio'da Kral Şakir dizisinin TMDB kimlikleri (themoviedb.org/tv/XXXX adresindeki sayı).
   TMDB_IDS: [204990, 985103],
-  // TMDB_IDS boşsa isimle eşleştirmek için kendi TMDB anahtarını yazabilirsin.
-  TMDB_API_KEY: "",
-  // true iken eşleşmeyen her sayfada TMDB kimliğini kaynak olarak gösterir (teşhis için). Sorun bitince false yap.
-  DEBUG_SHOW_ID: false,
-  MAX_PAGES: 40 // her sayfa ~30 video
+  MAX_PER_EPISODE: 3,
+  DEBUG_SHOW_ID: false
 };
 
+var EPISODES = {"1":[["YEe2_kTVxgQ","1. Bölüm Uzun Versiyon - Kral Şakir"],["8Fd0Ee_bZF4","KRAL ŞAKİR | MACERA DÜNYASI 1. BÖLÜM !"]],"2":[["ef8UFhuGUD0","2. Bölüm Uzun Versiyon - Kral Şakir"],["AZqCCIyE-U4","Kral Şakir - 2 Bölüm Birlikte"],["JpAPJafjRv4","KRAL ŞAKİR - Uçan Halı & Üç Dilek - 2 Bölüm Bir Arada"],["IxfFexvwulI","KRAL ŞAKİR Şakirin Rüyası & Kemik Avcıları - 2 Bölüm Bir Arada"],["Qps2B4foM50","Kral Şakir 2 Bölüm Bir Arada"],["H9KP-lenI_8","Kral Şakir - 2 Bölüm Bir Arada - En Sevilen Çizgi Filmler"]],"3":[["pl75qNYLrgA","3. Bölüm Uzun Versiyon - Kral Şakir"],["wZKru7etktQ","KRAL ŞAKİR | UZAY MACERALARI | 3 BÖLÜM BİR ARADA! | 67-87-147"],["U4fH4x1vnB8","KRAL ŞAKİR | 3 BÖLÜM BİR ARADA | 103-104-105"],["ITW_MAx-Izk","KRAL ŞAKİR | 3 BÖLÜM BİR ARADA | 100-101-102"],["j0d3FzvlP4w","19 Mayıs Atatürk'ü Anma Gençlik ve Spor Bayramımız Kutlu Olsun! 🇹🇷 | 3 Bölüm Bir Arada!"],["Oh3fhUhLpDo","KRAL ŞAKİR - 3  Bölüm Bir Arada"],["zD4H0qlgVd4","KRAL ŞAKİR: 3 Bölüm Bir Arada | Çizgi Film"],["6kwYhiJ02CY","KRAL ŞAKİR: 3 Bölüm Bir Arada | Çizgi Film"],["kIa1kra8hVU","KRAL ŞAKİR: 3 Bölüm Bir Arada | Çizgi Film"]],"4":[["3nf_kXsrg2o","Yok-Edici Necati - Kral Şakir - 4 Bölüm 1 Arada"],["M3WpLgzlrTU","Komedyen Necati Masalı - Kral Şakir - 4 Bölüm 1 Arada"],["EfveCWuL-2A","Yürüyen Tost Makinesi - Kral Şakir - 4 Bölüm 1 Arada"],["Svmb0XeUzPo","Balon Balığı Dünyayı Ele Geçirdi - Kral Şakir - 4 Bölüm 1 Arada"],["AQAXVbcjGC4","Uçan Okul 🏫 - Kral Şakir - 4 Bölüm 1 Arada"],["rrcF8OvY51M","Galaktik Zırh - Kral Şakir - 4 Bölüm 1 Arada"],["d__m-ykz2oQ","Evren Abi ♻ Kral Şakir - 4 Bölüm 1 Arada"],["FEoTI0Jsmx4","Altın Sucuk 🥇🌭 Kral Şakir - 4 Bölüm 1 Arada"],["FCrDi3WyF6w","Galaktik Zırh 🤖 Kral Şakir - 4 Bölüm 1 Arada"],["Eg4oM20xywc","Bilgisayar Korsanı 💻🏴‍☠️ Kral Şakir - 4 Bölüm 1 Arada"],["WqnypIRNJlA","Sınırsız Para Hilesi 💰💲 Kral Şakir - 4 Bölüm 1 Arada"],["tqEP4Q-ZXtE","Uçan Halı ✈ Kral Şakir - 4 Bölüm 1 Arada"],["uQn2PkW-hrg","Remzi Çıldırdı! 😂🧐 Kral Şakir - 4 Bölüm 1 Arada"],["-y8_WgFsXp8","Öfke Kontrolü! 😡💢 Kral Şakir - 4 Bölüm 1 Arada"],["YWhjoDgPZXE","Gofretler Karıştı! 🍫 Kral Şakir - 4 Bölüm 1 Arada"],["J5Hq-Z7qHMY","Anadolu Meydan Üçgeni 🚗👌 Kral Şakir - 4 Bölüm 1 Arada"],["Bg3hKwi1LrM","Marsa Giden Araba 🚗👩‍🚀 Kral Şakir - 4 Bölüm 1 Arada"],["qviUCsc1VRg","Gizemli Meteor 🌠✨ Kral Şakir - 4 Bölüm 1 Arada"],["-AJni8Pv6u0","Dedestar 🎤 Kral Şakir - 4 Bölüm 1 Arada"],["Cza2Q0-PVes","Sokak Röportajı 🎤 Kral Şakir - 4 Bölüm 1 Arada"],["Bvee-LzMPy8","Köpekbalığı Dönüyor! 🦈 Kral Şakir - 4 Bölüm 1 Arada"],["BCVkXIefgQE","Ajan Fil 😎🐘 Kral Şakir - 4 Bölüm 1 Arada"],["_2aVBZobAu8","Büyük İkramiye 🎁💰 Kral Şakir - 4 Bölüm 1 Arada"],["SAeKKvHDyLc","Pelerin 🎩 Kral Şakir - 4 Bölüm 1 Arada | UZUN BÖLÜM"],["ccykm1Zu9Ys","Köpekler ve Kediler 🐶🐱 Kral Şakir - 4 Bölüm 1 Arada | UZUN BÖLÜM"],["e0evcL5u-Oc","4. Bölüm Uzun Versiyon - Kral Şakir"]],"5":[["VfYDCnkzBE0","Gizemli Sucuk! Büyük Sürpriz! - Kral Şakir - 5 Bölüm 1 Arada #3"],["oGF-kkADVzg","Uydu Değişim Programı 📡 - Kral Şakir - 5 Bölüm 1 Arada"],["n1X34PwuxUk","5. Bölüm Uzun Versiyon - Kral Şakir"],["_lbM2lfXcak","KRAL ŞAKİR | HOŞGELDİN 2022 ! | YENİ YILA ÖZEL 5 BÖLÜM BİR ARADA !"],["vCsJeUhVKsM","KRAL ŞAKİR | 29 EKİM CUMHURİYET BAYRAMIMIZ KUTLU OLSUN ! 5 BÖLÜM BİR ARADA"]],"6":[["Ewi1VuCLrD0","6. Bölüm Uzun Versiyon - Kral Şakir"],["KYXU8-HT6K0","Kral Şakir 6. Bölüm - Bozuk Televizyon"]],"7":[["Q74-bUrv63U","7. Bölüm Uzun Versiyon - Kral Şakir"]],"8":[["YWnP1h8k7ts","8. Bölüm Uzun Versiyon - Kral Şakir"],["plFZu8iIRdo","KRAL ŞAKİR: Altın Günü - 8. Bölüm"]],"9":[["9IJaBTR8c_w","9. Bölüm Uzun Versiyon - Kral Şakir"]],"10":[["Cipsv8KJUT0","10 Bölüm 1 Arada 👑 186 - Kral Şakir"],["2VJSzHvSEmY","10 Bölüm 1 Arada 👑 185 - Kral Şakir"],["HnzY20atljw","10 Bölüm 1 Arada 👑 184 - Kral Şakir"],["e-ogCoBMaS8","10 Bölüm 1 Arada 👑 183 - Kral Şakir"],["vApQQxWvZKU","10 Bölüm 1 Arada 👑 181 - Kral Şakir"],["dNWzpjU69xQ","10 Bölüm 1 Arada 👑 177 - Kral Şakir"],["CaALj4vgvl4","10 Bölüm 1 Arada 👑 176 - Kral Şakir"],["-too9T1I_i8","10 Bölüm 1 Arada 👑 174 - Kral Şakir"],["XmQ0dZufo2A","10 Bölüm 1 Arada 👑 172 - Kral Şakir"],["6Z7k5A0nWeo","10 Bölüm 1 Arada 👑 170 - Kral Şakir"],["0qAWjl_eMSI","10 Bölüm 1 Arada 👑 168 - Kral Şakir"],["IeOx9ZhY7fE","10 Bölüm 1 Arada 👑 165 - Kral Şakir"],["nNCQ79I0i8o","10 Bölüm 1 Arada 👑 164 - Kral Şakir"],["F2pnGLIN-KA","10 Bölüm 1 Arada 👑 159 - Kral Şakir"],["EJd5-7Ce9o8","10 Bölüm 1 Arada 👑 155 - Kral Şakir"],["FGcus-67GVs","10 Bölüm 1 Arada 👑 153 - Kral Şakir"],["3Bish5Oliq4","10 Bölüm 1 Arada 👑 151 - Kral Şakir"],["-aJKKFu-vTI","10 Bölüm 1 Arada 👑 150 - Kral Şakir"],["vZMeAcw6S20","10 Bölüm 1 Arada 👑 149 - Kral Şakir"],["KP2G8x8GHp0","10 Bölüm 1 Arada 👑 148 - Kral Şakir"],["45HNmi7V3ks","10 Bölüm 1 Arada 👑 147 - Kral Şakir"],["lSidi8lvmT0","10 Bölüm 1 Arada 👑 146 - Kral Şakir"],["GVEQyCRmCc8","10 Bölüm 1 Arada 👑 145 - Kral Şakir"],["jZW7g26PXzI","10 Bölüm 1 Arada 👑 144 - Kral Şakir"],["WDVpeJyLscY","10 Bölüm 1 Arada 👑 143 - Kral Şakir"],["PWGGVvPyhtE","10 Bölüm 1 Arada 👑 142 - Kral Şakir"],["jUtFiQ3QyHE","10 Bölüm 1 Arada 👑 141 - Kral Şakir"],["nTw1NYJiqZo","10 Bölüm 1 Arada 👑 140 - Kral Şakir"],["6MCDZAtzzL8","10 Bölüm 1 Arada 👑 139 - Kral Şakir"],["UWPnmfl_S80","10 Bölüm 1 Arada 👑 138 - Kral Şakir"],["aAOlGTTVJM4","10 Bölüm 1 Arada 👑 136 - Kral Şakir"],["R5vOYEa0yl8","10 Bölüm 1 Arada 👑 135 - Kral Şakir"],["jCYbbgD0M6Y","10 Bölüm 1 Arada 👑 134 - Kral Şakir"],["zUvXKwBoRZc","10 Bölüm 1 Arada 👑 133 - Kral Şakir"],["LLc2gAEAg64","10 Bölüm 1 Arada 👑 132 - Kral Şakir"],["EDZuk4HQV3o","10 Bölüm 1 Arada 👑 130 - Kral Şakir"],["8W-h0RfR2nM","10 Bölüm 1 Arada 👑 129 - Kral Şakir"],["bX4nv5N_V80","10 Bölüm 1 Arada 👑 128 - Kral Şakir"],["7dlasoDAMyI","10 Bölüm 1 Arada 👑 127 - Kral Şakir"],["_2199_Y_Oa0","10 Bölüm 1 Arada 👑 126 - Kral Şakir"],["cMxvxh059Vg","10 Bölüm 1 Arada 👑 125 - Kral Şakir"],["wqV63Z1IYPw","10 Bölüm 1 Arada 👑 124 - Kral Şakir"],["dMyJb7A8TbI","10 Bölüm 1 Arada 👑 123 - Kral Şakir"],["uUvrRZKRcT8","10 Bölüm 1 Arada 👑 122 - Kral Şakir"],["VEFjEEa1aCM","10 Bölüm 1 Arada 👑 121 - Kral Şakir"],["47RnVAZdXqE","10 Bölüm 1 Arada 👑 120 - Kral Şakir"],["MQuL6e8SksQ","10 Bölüm 1 Arada 👑 117 - Kral Şakir"],["XTjoLm6ucYI","10 Bölüm 1 Arada 👑 116 - Kral Şakir"],["X-IbIK3Vw-4","10 Bölüm 1 Arada 👑 115 - Kral Şakir"],["OjcsT8Ap1ac","10 Bölüm 1 Arada 👑 114 - Kral Şakir"],["loAluoxuKqY","10 Bölüm 1 Arada 👑 113 - Kral Şakir"],["WnxItUybPHE","10 Bölüm 1 Arada 👑 112 - Kral Şakir"],["fI9Mt4wIyIk","10 Bölüm 1 Arada 👑 111 - Kral Şakir"],["aMEaPqHcM4w","10 Bölüm 1 Arada 👑 108 - Kral Şakir"],["q2qTDQ2B5wk","10 Bölüm 1 Arada 👑 106 - Kral Şakir"],["I_v6S3_lyMs","10 Bölüm 1 Arada 👑 105 - Kral Şakir"],["0sR085Z2WwI","10 Bölüm 1 Arada 👑 104 - Kral Şakir"],["Fr8ikScMgLY","10 Bölüm 1 Arada 👑 103 - Kral Şakir"],["fe60AX4aiFo","10 Bölüm 1 Arada 👑 102 - Kral Şakir"],["QDrKeooCy0c","10 Bölüm 1 Arada 👑 101 - Kral Şakir"],["woQ24OT7NaU","10 Bölüm 1 Arada 👑 100 - Kral Şakir"],["nfA9zgYGT1E","10 Bölüm 1 Arada 👑 99- Kral Şakir"],["DKxEny-o0dU","10 Bölüm 1 Arada 👑 98 - Kral Şakir"],["ph-7ID5tpTo","10 Bölüm 1 Arada 👑 97 - Kral Şakir"],["P38Yo_WSroE","10 Bölüm 1 Arada 👑 96 - Kral Şakir"],["91Wfeqh9tQo","10 Bölüm 1 Arada 👑 95 - Kral Şakir"],["hovGzUCQdgw","10 Bölüm 1 Arada 👑 94 - Kral Şakir"],["wLejhe1PRJ0","10 Bölüm 1 Arada 👑 93 - Kral Şakir"],["A5io41HsaNw","10 Bölüm 1 Arada 👑 92 - Kral Şakir"],["1ECEKxfFCJI","10 Bölüm 1 Arada 👑 91 - Kral Şakir"],["oaeY7H06X8M","10 Bölüm 1 Arada 👑 90 - Kral Şakir"],["SAs7ZRJzgYE","10 Bölüm 1 Arada 👑 89 - Kral Şakir"],["ejjCnyct01E","10 Bölüm 1 Arada 👑 88 - Kral Şakir"],["INEENcMoRhI","10 Bölüm 1 Arada 👑 87 - Kral Şakir"],["oqz1QkA2wj4","10 Bölüm 1 Arada 👑 85 - Kral Şakir"],["2poHXOvdLkc","10 Bölüm 1 Arada 👑 83 - Kral Şakir"],["xlMveVGSas0","10 Bölüm 1 Arada 👑 82 - Kral Şakir"],["PD5PubDsjTw","10 Bölüm 1 Arada 👑 81 - Kral Şakir"],["4UiQmhTMKY8","10 Bölüm 1 Arada 👑 80 - Kral Şakir"],["EGpd95LT268","10 Bölüm 1 Arada 👑 79 - Kral Şakir"],["GPsMXjrDrD4","10 Bölüm 1 Arada 👑 78 - Kral Şakir"],["hNWlLjJFqoY","10 Bölüm 1 Arada 👑 77 - Kral Şakir"],["QUAkXv42NTU","10 Bölüm 1 Arada 👑 76 - Kral Şakir"],["n7BwGvBwa1o","10 Bölüm 1 Arada 👑 75 - Kral Şakir"],["roepHk4nzis","10 Bölüm 1 Arada 👑 74 - Kral Şakir"],["IdKsLn-rFMA","10 Bölüm 1 Arada 👑 73 - Kral Şakir"],["MNwbgmOdXnQ","10 Bölüm 1 Arada 👑 72 - Kral Şakir"],["VOcpimAvrs0","10 Bölüm 1 Arada 👑 71 - Kral Şakir"],["xUkDavsnBg4","10 Bölüm 1 Arada 👑 70 - Kral Şakir"],["F-m06iuESgM","10 Bölüm 1 Arada 👑 69 - Kral Şakir"],["CR1b7P5mhlI","10 Bölüm 1 Arada 👑 68 - Kral Şakir"],["9pQMpVmfOYM","10 Bölüm 1 Arada 👑 67 - Kral Şakir"],["K_-LZiuNcIk","10 Bölüm 1 Arada 👑 66 - Kral Şakir"],["FxTsm-C-A5U","10 Bölüm 1 Arada 👑 65 - Kral Şakir"],["A_tm8EPoV6M","10 Bölüm 1 Arada 👑 64 - Kral Şakir"],["hsFX55e98iQ","10 Bölüm 1 Arada 👑 63 - Kral Şakir"],["ac_vktR-Ugc","10 Bölüm 1 Arada 👑 62 - Kral Şakir"],["UTkDLGzzuTg","10 Bölüm 1 Arada #61 - Kral Şakir"],["vTJxsH2wEI0","10 Bölüm 1 Arada #60 - Kral Şakir"],["uURFtEVLrbw","10 Bölüm 1 Arada  #59 - Kral Şakir"],["pJ_gLMUWeFE","10 Bölüm 1 Arada  #58 - Kral Şakir"],["ZnqaxhaCn3o","10 Bölüm 1 Arada  #57 - Kral Şakir"],["OzXCFKlgAvA","10 Bölüm 1 Arada  #56 - Kral Şakir"],["OKVVmdhXUpc","10 Bölüm 1 Arada #55 - Kral Şakir"],["ubt3iWCUEHU","10 Bölüm 1 Arada #54 - Kral Şakir"],["opZtL7xkOWE","10 Bölüm 1 Arada  #53 - Kral Şakir"],["9PaQngQvLPw","10 Bölüm 1 Arada  #52 - Kral Şakir"],["MiWP-N87cQQ","10 Bölüm 1 Arada 💚 #51 - Kral Şakir"],["hLTE9wkrRuc","10 Bölüm 1 Arada #50 - Kral Şakir"],["xj9CXriWWPk","10 Bölüm 1 Arada #49 - Kral Şakir"],["Jay3N0olJ6w","10 Bölüm 1 Arada #48 - Kral Şakir"],["RrGTE_npsGY","10 Bölüm 1 Arada #47 - Kral Şakir"],["cLFQwWi2Dzg","10 Bölüm 1 Arada #46- Kral Şakir"],["h5oUuqcpOSc","10 Bölüm 1 Arada #45 - Kral  Şakir"],["0cCVZDrNW_o","10 Bölüm 1 Arada #44 - Kral Şakir"],["qUegaipLBCw","10 Bölüm 1 Arada #43 - Kral Şakir"],["03HqibZsRoU","10 Bölüm 1 Arada #42 - Kral Şakir"],["4wmxQLvZpmM","10 Bölüm 1 Arada #41 - Kral Şakir"],["0Qi2aoozv7E","10 Bölüm 1 Arada #40 - Kral Şakir"],["ArFfuDEn3l8","10 Bölüm 1 Arada #39 - Kral Şakir"],["1lSO0xITbaI","10 Bölüm 1 Arada #38 - Kral Şakir"],["EQxWjIHUBAo","10 Bölüm 1 Arada #37 - Kral Şakir"],["L7r3tkHPd0Y","10 Bölüm 1 Arada #36 - Kral Şakir"],["Pm_F9XD7mos","10 Bölüm 1 Arada #35 - Kral Şakir"],["JFGF9O8YmGg","10 Bölüm 1 Arada #34 - Kral Şakir"],["n9PckDU7Wk8","10 Bölüm 1 Arada #33 - Kral Şakir"],["kZFUHybr26E","10 Bölüm 1 Arada #32 - Kral Şakir"],["OpVbP5qTRyA","10 Bölüm 1 Arada #31 - Kral Şakir"],["ksXWYebPZLM","10 Bölüm 1 Arada #30 - Kral Şakir"],["ZaQsw-ILGkY","10 Bölüm 1 Arada #29 - Kral Şakir"],["sTd3NCrJaV8","10 Bölüm 1 Arada #28 - Kral Şakir"],["TP0dXB0dZVw","10 Bölüm 1 Arada #27 - Kral Şakir"],["OnqF59-59to","10 Bölüm 1 Arada #26 - Kral Şakir"],["891ohtbRcPk","10 Bölüm 1 Arada #25 - Kral Şakir"],["J5d9M-cteCQ","10 Bölüm 1 Arada #24 - Kral Şakir"],["LF1TGEKqSSI","10 Bölüm 1 Arada #23 - Kral Şakir"],["Qh3Cazr9tVE","10 Bölüm 1 Arada #22 - Kral Şakir"],["5VbwD1BhLWc","10 Bölüm 1 Arada #21 - Kral Şakir"],["0nl6xkYlpPY","10 Bölüm 1 Arada #20 - Kral Şakir"],["iHOZPRaM4nA","BAYRAMA ÖZEL 10 BÖLÜM 1 ARADA - KRAL ŞAKİR"],["IAQfQvS4tQw","10 Bölüm 1 Arada #19 - Kral Şakir"],["KlQfIK8HVLI","10 Bölüm 1 Arada #18 - Kral Şakir"],["bdXRKC1xwSs","10 Bölüm 1 Arada #17 - Kral Şakir"],["Tulw1fyvctk","10 Bölüm 1 Arada #16 - Kral Şakir"],["XO1FKUMbjJo","10 Bölüm 1 Arada #15 - Kral Şakir"],["OXYCtnL1ZyA","10 Bölüm 1 Arada #14 - Kral Şakir"],["lu9QeTrw0Aw","10 Bölüm 1 Arada #13 - Kral Şakir"],["GwkhsIZFETs","10 Bölüm 1 Arada #12 - Kral Şakir"],["cJOmJkjdpLE","10 Bölüm 1 Arada #11 - Kral Şakir"],["JLgWW5s4IhQ","10 Bölüm 1 Arada #10 - Kral Şakir"],["xhMePWkCEgg","10 Bölüm 1 Arada #9 - Kral Şakir"],["rMx-FI8iq9Y","10 Bölüm 1 Arada #8 - Kral Şakir"],["JEKCFD2uRFk","10 Bölüm 1 Arada #7 - Kral Şakir"],["E-_j2yytQCk","10 Bölüm 1 Arada #6 - Kral Şakir"],["63MtH0G6zQk","10 Bölüm 1 Arada #5 - Kral Şakir"],["KwZXlkN8FO8","10 Bölüm 1 Arada #4 - Kral Şakir"],["cQhcTmgDJWI","10 Bölüm 1 Arada #3 - Kral Şakir"],["43f6cV_nyzM","10 Bölüm 1 Arada #2 - Kral Şakir"],["YE-bZ4IavkY","10 Bölüm 1 Arada #1 - Kral Şakir"],["AmnUfYkowS0","10. Bölüm Uzun Versiyon - Kral Şakir"],["xfvPdtfx8N4","KRAL ŞAKİR | 23 NİSAN'A ÖZEL 10 BÖLÜM BİR ARADA!"]],"11":[["Ptyka8nI5bc","11. Bölüm Uzun Versiyon - Kral Şakir"]],"12":[["OkG1NutsOos","12. Bölüm Uzun Versiyon - Kral Şakir"],["1AY7LOwRkkU","KRAL ŞAKİR: En Eski Spor- 12. Bölüm"]],"13":[["Fjxk9S5HDRM","13. Bölüm Uzun Versiyon - Kral Şakir"],["v0dDSA1Tsdo","KRAL ŞAKİR: Kutsal Kemik Avcıları - 13. Bölüm"]],"14":[["E4cFCWNCoCg","14. Bölüm Uzun Versiyon - Kral Şakir"],["jbNdHkgx9DI","KRAL ŞAKİR: İçimde Biri Var - 14. Bölüm"]],"15":[["iBKmFchCp_M","ŞEKER BAYRAMI ÖZEL🍭 - Kral Şakir - 15 Bölüm 1 Arada"],["pW9zesZARKw","Yılbaşı Özel - Kral Şakir ( 15 Bölüm 1 Arada )"],["5CY3MFiEXBY","23 NİSAN ÇOCUK BAYRAMINA ÖZEL 15 BÖLÜM 1 ARADA - KRAL ŞAKİR"],["9vbxM7CGUiw","15. Bölüm Uzun Versiyon - Kral Şakir"]],"16":[["c5arwnhKPXY","16. Bölüm Uzun Versiyon - Kral Şakir"],["KxS3F-hloc0","KRAL ŞAKİR: Civcivler Firarda - 16. Bölüm"]],"17":[["DlHidzP4xgM","17. Bölüm Uzun Versiyon - Kral Şakir"],["dgPtVirF99o","KRAL ŞAKİR: Şakir'in Rüyası - 17. Bölüm"]],"18":[["xGMRCC1OY8A","18. Bölüm Uzun Versiyon - Kral Şakir"],["llnqHFfnEdU","KRAL ŞAKİR: Origami - 18. Bölüm"]],"19":[["zfxEgoPnCAk","19. Bölüm Uzun Versiyon - Kral Şakir"]],"20":[["Z_Gz0bTriWA","20. Bölüm Uzun Versiyon - Kral Şakir"],["Yi8GCYIrF9w","KRAL ŞAKİR: Çanak Çömlek - 20. Bölüm"]],"21":[["nK3kuXvJUcY","21. Bölüm Uzun Versiyon - Kral Şakir"],["gRQfi152iRk","KRAL ŞAKİR: Şakir'in Kopyaları - 21. Bölüm"]],"22":[["Hs1HpKFsK-0","22. Bölüm Uzun Versiyon - Kral Şakir"]],"23":[["X4QfcH_gIX8","23. Bölüm Uzun Versiyon - Kral Şakir"],["n_eKs3Qcj6U","KRAL ŞAKİR: Gizemli Komşu - 23. Bölüm"]],"24":[["SINuT4LwoMo","24. Bölüm Uzun Versiyon - Kral Şakir"],["m3gC3oED0X8","KRAL ŞAKİR: Kanepe Krallığı - 24. Bölüm"]],"25":[["Gn3dbFyYEDQ","25. Bölüm Uzun Versiyon - Kral Şakir"],["MKYJWTOi0EU","KRAL ŞAKİR: Büyük Güç Büyük Sorumluluk - 25. Bölüm"]],"26":[["JQ9tRAFzVWQ","26. Bölüm Uzun Versiyon - Kral Şakir"],["Gj70kZLWqqw","KRAL ŞAKİR: Mutsuz Balina - 26. Bölüm"]],"27":[["Yz5dnSOJjho","27. Bölüm Uzun Versiyon - Kral Şakir"],["l_U4CUbQb4A","KRAL ŞAKİR: Bir Köy Var Uzakta - 27. Bolum"]],"28":[["D1zkcIFZqGw","28. Bölüm Uzun Versiyon - Kral Şakir"],["b6Yigy-GDfM","Kral Şakir Kaçak Damat - 28. Bölüm"]],"29":[["B5S1-1X3uq8","KRAL ŞAKİR: Pembik -29. Bölüm"]],"30":[["If95iTHDoWg","KRAL ŞAKİR: Temiz Deniz - 30. Bölüm"]],"31":[["C2AajTpN0FI","KRAL ŞAKİR: Piksel Macerası - 31. Bölüm"]],"32":[["Jp4HKkvQllQ","32. Bölüm Uzun Versiyon - Kral Şakir"],["zxxoS95nqkg","KRAL ŞAKİR: Lunapark - 32. Bölüm"]],"33":[["bpirzwDFnZ8","33. Bölüm Uzun Versiyon - Kral Şakir"]],"34":[["_bC_Ch4ric0","34. Bölüm Uzun Versiyon - Kral Şakir"],["4eqSLUDZNsM","KRAL ŞAKİR: Aksiyon Yıldız - 34. Bölüm"]],"35":[["-_UEav7VGfc","35. Bölüm Uzun Versiyon - Kral Şakir"],["IiG7_91h4RQ","KRAL ŞAKİR: Beylikdüzü ve Ötesi - 35. Bölüm"]],"36":[["_OwfC81gdJc","36. Bölüm Uzun Versiyon - Kral Şakir"],["mOXftf87x0M","KRAL ŞAKİR: Kepçe Adam - 36. Bölüm"]],"37":[["MJazibUfXMQ","37. Bölüm Uzun Versiyon - Kral Şakir"]],"38":[["6mI7_cDklEk","38. Bölüm Uzun Versiyon - Kral Şakir"],["DHnqdU7s5HE","KRAL ŞAKİR: Kayıp Pasta - 38. Bölüm"]],"39":[["Oi3HlMgbY8s","39. Bölüm Uzun Versiyon - Kral Şakir"],["fuH-D_qB8IQ","KRAL ŞAKİR: Cevaplar - 39. Bölüm"]],"40":[["tU5_TYAvjp4","40. Bölüm Uzun Versiyon - Kral Şakir"],["9s-AhPl_Rmc","KRAL ŞAKİR: Buzdolabı - 40. Bölüm"]],"41":[["roS8HsmXAIc","41. Bölüm Uzun Versiyon - Kral Şakir"],["6TiBGIpNLqQ","KRAL ŞAKİR: Elektronik Sporlar - 41. Bölüm"]],"42":[["3hLc_kwuFUg","42. Bölüm Uzun Versiyon - Kral Şakir"],["4drb2fhVICo","KRAL ŞAKİR: Kardan Adamların Yükselişi - 42. Bölüm"]],"43":[["pOOvzKmStVo","43. Bölüm Uzun Versiyon - Kral Şakir"],["McPh4Bi8RXI","KRAL ŞAKİR: Dinozor Gribi - 43. Bölüm"]],"44":[["OsZjeJ-Ku6c","44. Bölüm Uzun Versiyon - Kral Şakir"],["a1lqRjgV_bE","KRAL ŞAKİR: Uykusuz - 44. Bölüm"]],"45":[["uFR1zAeINyY","45. Bölüm Uzun Versiyon - Kral Şakir"],["CthkUSW5lYE","KRAL ŞAKİR: Kaşıkçı Elması - 45. Bölüm"]],"46":[["Q13iUMBzglY","46. Bölüm Uzun Versiyon - Kral Şakir"],["mxzkRMHuMnA","KRAL ŞAKİR: Dünyanın En Büyük Karpuzu - 46. Bölüm"]],"47":[["I6X_jxLNlks","47. Bölüm Uzun Versiyon - Kral Şakir"],["xeTEzIUy2AQ","KRAL ŞAKİR: Çatı Katı - 47. Bölüm"]],"48":[["VCRfPmowx-I","48. Bölüm Uzun Versiyon - Kral Şakir"],["ETtdY3H4up0","KRAL ŞAKİR: Saman - 48. Bölüm"]],"49":[["lmMRfsfsKHY","49. Bölüm Uzun Versiyon - Kral Şakir"],["5JB8RX8XKb0","KRAL ŞAKİR: Oyun Fuarı - 49. Bölüm"]],"50":[["eCw5K2XiqsU","50. Bölüm Uzun Versiyon - Kral Şakir"],["sEeanr6FY1I","KRAL ŞAKİR: Saç - 50. Bölüm"]],"51":[["3-gENJPnyCs","51. Bölüm Uzun Versiyon - Kral Şakir"],["x83IKtfbgS0","KRAL ŞAKİR: Gizemli Meteor - 51. Bölüm"]],"52":[["soNNAQZyOyc","52. Bölüm Uzun Versiyon - Kral Şakir"],["NXlUrlrtzWg","KRAL ŞAKİR: Muhteşem İkili - 52. Bölüm"]],"53":[["GFkEZlbiA-M","53. Bölüm Uzun Versiyon - Kral Şakir"],["9w4rSOUQzgs","KRAL ŞAKİR: Hızlı Tren - 53. Bölüm"]],"54":[["PHazTFecnh0","54. Bölüm Uzun Versiyon - Kral Şakir"],["bgewL7FF_sg","KRAL ŞAKİR: Pelerin - 54. Bölüm"]],"55":[["_pkUrVWeX94","55. Bölüm Uzun Versiyon - Kral Şakir"],["WmpNtF0HqTU","KRAL ŞAKİR: Özelkalem - 55. Bölüm"]],"56":[["DGRGTnsIHyI","56. Bölüm Uzun Versiyon - Kral Şakir"],["2_q0MYOlkeQ","KRAL ŞAKİR: Sanatın Gardiyanları - 56. Bölüm"]],"57":[["TVDzjHoz9Vw","57. Bölüm Uzun Versiyon - Kral Şakir"],["I-nzUJnBX6k","KRAL ŞAKİR: Çılgın Değişim - 57. Bölüm"]],"58":[["nf4TYa4zwHA","KRAL ŞAKİR: Kuresel Isınma - 58. Bölüm"]],"59":[["rlsNbyZUTO8","59. Bölüm Uzun Versiyon - Kral Şakir"],["M_gUZ9wT2Ro","KRAL ŞAKİR: Görünmezlik - 59. Bölüm"]],"61":[["ndH8xdMuB6c","KRAL ŞAKİR: Sinirli Sihirli Küre - 61. Bölüm"]],"62":[["tn8ImffhIjI","KRAL ŞAKİR: Paralel Evrenler - 62. Bölüm"]],"64":[["0fqyYIYf2AY","KRAL ŞAKİR: Uçan Halı - 64. Bölüm"]],"65":[["7EJX0tCedgE","KRAL ŞAKİR: Takıntı - 65. Bölüm"]],"66":[["SigXtxddfbU","KRAL ŞAKİR: Üç Dilek - 66. Bölüm"]],"67":[["WjB-6GSYDIs","KRAL ŞAKİR: Acayip Bir Gezegen - 67. Bölüm"],["_1x6frJlA48","Kral Şakir 67. Bölüm - Acayip Bir Gezegen"]],"68":[["qzmL3ARnd7s","KRAL ŞAKİR: Gökkuşağı - 68. Bölüm"]],"69":[["axVw-bAW9wo","KRAL ŞAKİR: Yalan Dünya - 69. Bölüm"]],"79":[["qs8v96I0Xmo","Kral Şakir 79. Bölüm: Aşırı Vahşi Batı"]],"80":[["z5neizyFQmU","Kral Şakir 80. Bölüm - Acıkmayan Bir Necati"]],"81":[["Ia75sVottXM","Kral Şakir 81. Bölüm - Mamutabi"]],"82":[["PxNptHS3RvI","Kral Şakir 82. Bölüm - Gofretler Karıştı"]],"83":[["ODpMatHsY-4","Kral Şakir 83. Bölüm - Trocan"]],"84":[["JHgocF1K1xE","Kral Şakir 84. Bölüm - Prens Balık"]],"85":[["jlpVrVD0u1s","Kral Şakir 85. Bölüm - Asla Pes Etme"]],"86":[["yERbjmWyGZU","Kral Şakir 86. Bölüm - Rüya Komedisi"]],"87":[["kwXzA2k6lME","Kral Şakir 87. Bölüm - Kahraman Canan"]],"88":[["C-g3w9_h_aM","Kral Şakir 88. Bölüm - Mars'a Giden Araba"]],"89":[["Y7nwKET5k7k","Kral Şakir 89. Bölüm - Düğme"]],"91":[["b_gQLqzlEFg","Kral Şakir 91. Bölüm - Hediye"]],"92":[["YISxvb2abAI","Kral Şakir 92. Bölüm - Remzi Çıldırdı"]],"93":[["ZGGpsnttVko","Kral Şakir 93. Bölüm - Organik İnternet"]],"94":[["dcOGMQIi8cM","Kral Şakir 94. Bölüm - Gizemli Kıyafetler"]],"95":[["I3J3tUSeHnA","Kral Şakir 95. Bölüm - Kolyenin Gücü"]],"96":[["rySEjlvxals","Kral Şakir 96. Bölüm - Issız Ada"]],"97":[["8fEwBS3OCCk","Kral Şakir 97. Bölüm - Gizemli Piramit"]],"98":[["Z9US-tuwudU","Kral Şakir 98. Bölüm - Tencere Kafa Necati"]],"99":[["Io_94s1U3QE","Kral Şakir 99. Bölüm - Yarışma"]],"100":[["2JCArN_2Tds","Kral Şakir 100. Bölüm - Kanlı Ay"]],"101":[["xH5cChByPxM","Kral Şakir 101. Bölüm - Kaktüslerin Efendisi"]],"103":[["HLeY5hb4KAk","Kral Şakir 103. Bölüm - Tatlılar ve Tuzlular"]],"104":[["rlORdij5jeQ","Kral Şakir 104. Bölüm - Zaman Bakanlığı"]],"105":[["-CP5MF2rbvg","Kral Şakir 105. Bölüm - Antik Bir Macera"]],"106":[["Tq7ViEM62no","Kral Şakir 106. Bölüm - Korkuluk"]],"107":[["0BH-YCzdvSw","Kral Şakir 107. Bölüm - Leke"]],"108":[["WqFVbK_R86Y","Kral Şakir 108. Bölüm - Gömlek"]],"109":[["cuyZp7c-dXk","Kral Şakir 109. Bölüm - Turnuva"]],"110":[["wr8B6NrRcds","Kral Şakir 110. Bölüm - AVM İnşaatı"]],"111":[["w_h7nYREwDA","Kral Şakir 111. Bölüm - Dünyalar Arası AVM"]],"112":[["V-xY493y2_E","Kral Şakir 112. Bölüm - Radyoaktif Hamsi"]],"113":[["VK160QHTcU0","Kral Şakir 113. Bölüm - Matematiğin Gizemi"]],"114":[["sMYqGV9G8H4","Kral Şakir 114. Bölüm - Kurt Adam Şakir"]],"115":[["ahnuZca7oHc","Kral Şakir 115. Bölüm - Gizemli Müzik"]],"116":[["mu5N-Ao7dKs","Kral Şakir 116. Bölüm - Canavarlar ve Zindanlar"]],"117":[["8T7F4APBa8Q","Kral Şakir 117. Bölüm - Büyük Adam"]],"118":[["PPAO_tl4sD4","Kral Şakir 118. Bölüm - Sınıf Başkanı"]],"119":[["SMh4XRPfaI0","Kral Şakir 119. Bölüm - Atlantis"]],"121":[["tbNyAbcIqzI","Kral Şakir 121. Bölüm - Kelebek"]],"122":[["IG6gW9Yl5g8","Kral Şakir 122. Bölüm - Uzak Akraba"]],"123":[["WSLSMV-gVAc","Kral Şakir 123. Bölüm - Çamur"]],"125":[["2HdmrpdFkhc","Kral Şakir 125. Bölüm - Galaktik Zırh"]],"126":[["Wz4G8FnPsxQ","Kral Şakir 126. Bölüm - Kasırga"]],"127":[["2nfhA3k5oR8","Kral Şakir 127. Bölüm - Bilgisayar Korsanı"]],"128":[["SKE7FwteXRA","Kral Şakir 128. Bölüm - Dürümcü"]],"129":[["OJJ25ugaGfk","Kral Şakir 129. Bölüm - Salyangoz"]],"130":[["5QLJ9gS3K2w","Kral Şakir 130. Bölüm - Yıldız Batu"]],"131":[["9FkWjO380WI","Kral Şakir 131. Bölüm - Çin Seyahati"]],"132":[["iw9BM3Kg49A","Kral Şakir 132. Bölüm - Kareli Macera"]],"133":[["f45O3GBlHWY","Kral Şakir 133. Bölüm - Pire"]],"134":[["8mY8hGVQ2qY","Kral Şakir 134. Bölüm - Radyo Sörfü"]],"135":[["FuwQl_1f6vI","Kral Şakir 135. Bölüm - Sinekbot"]],"136":[["bS4tDldga98","Kral Şakir 136. Bölüm - Gökdelen"]],"137":[["I2p__KhB4l8","Kral Şakir 137. Bölüm: Civciv Takım"]],"138":[["_usdqDefivg","Kral Şakir 138. Bölüm - Modem Çağı"]],"139":[["vWOwRrikdyE","Kral şakir 139. Bölüm - Otopark"]],"141":[["F44PRsdoG2Q","Kral Şakir 141. Bölüm - Ajan Fil"]],"142":[["_artGW2ZmME","Kral Şakir 142. Bölüm - Öfke Kontrolü"]],"143":[["zxWQfrBqAYU","Kral Şakir 143. Bölüm - Salı Pazarındaki Teyze"]],"147":[["F1Qlxe2l7K4","Kral Şakir 147. Bölüm - Uzay Macerası"]],"148":[["eJ6Bsx8FivU","Kral Şakir 148. Bölüm - On Numara Beş Yıldız"]],"149":[["oWxBe2jhYKI","Kral Şakir 149. Bölüm - Küçük Kasırga"]],"151":[["MWEB2HmUDH0","Kral Şakir 151. Bölüm - Çılgın Kuryeler"]],"153":[["HexWxRXXMH0","Kral Şakir 153. Bölüm - İki İnatçı Keçi"]],"155":[["GGvgKuFtmPk","Kral Şakir 155. Bölüm - Tatil Evi"]],"156":[["w4UGhWP0Dgg","Kral Şakir 156. Bölüm - Fil Şehir"]],"157":[["q2DkQd4MbAQ","Kral Şakir 157. Bölüm: Herkes Necati'yi Sevsin"]],"158":[["PfFvaYWAhqs","Kral Şakir 158. Bölüm - Tembel Maraton"]],"160":[["Y0JyJ5_MV8I","Kral Şakir 160. Bölüm - Patron Çıldırdı"]],"161":[["9zL4LKlo9Hk","Kral Şakir 161. Bölüm - Bıcırık"]],"162":[["FAef8Q1FIdI","Kral Şakir 162. Bölüm - Süper Hızlı Şakir"]],"163":[["pXN1NQKMxls","Kral Şakir 163. Bölüm - Gelecek Adam Necati"]],"165":[["zWr6LcFGYj8","Kral Şakir 165. Bölüm - Beyaz Eşyalar Çıldırdı"]],"166":[["vgkqJt_8l9s","Kral Şakir 166. Bölüm - Lahmacun mu Pizza mı?"]],"167":[["2zT1H7RhMz8","Kral Şakir 167. Bölüm - Telefon"]],"168":[["IUT5diJ7UjA","Kral Şakir 168. Bölüm - Oyun Daveti"]],"169":[["FuwIiH7A4q4","Kral Şakir 169. Bölüm - Kar Küresi"]],"170":[["ochPtYvwFmk","Kral Şakir 170. Bölüm - Sivilce"]],"171":[["wbejBiA1qNo","Kral Şakir 171. Bölüm - Doğum Günü"]],"172":[["0AtqZXf3jJQ","Kral Şakir 172. Bölüm - Evcil Hayvan"]],"173":[["mLWG4QYDhnk","Kral Şakir 173. Bölüm - Sınırsız Para Hilesi"]],"175":[["RKdqLk8ws2I","Kral Şakir 175. Bölüm - Canavar Kamyon"]],"176":[["g3q1f9H9o44","Kral Şakir 176. Bölüm - Dedektif Canan"]],"179":[["xc5XAIrpHEU","Kral Şakir 179. Bölüm - Süper Kumanda"]],"180":[["84XtahylN5s","Kral Şakir 180. Bölüm - Bowling Turnuvası"]],"181":[["FMsPIro5ysg","Kral Şakir 181. Bölüm - Boza Uykusu"]],"182":[["qaXJxb0UrGU","Kral Şakir 182. Bölüm - Bir Sepet Yumurta"]],"183":[["uX961xhLSjo","Kral Şakir 183. Bölüm - 10 Boyutlu Sinema"]],"184":[["H-7Onn_Ft6Y","Kral Şakir 184. Bölüm - Evrenin Büyük Sırrı"]],"185":[["NNbOk4CspaM","Kral Şakir 185. Bölüm - Seksek"]],"188":[["aFtgeReNpKM","Kral Şakir 188. Bölüm - Kutudan Çıkan Lahana"]],"196":[["6nO_frZ00BQ","Kral Şakir 196. Bölüm - Kek Turizm"]],"197":[["QtpqdRffC7A","Kral Şakir 197. Bölüm - Uzaylı Ajan"]],"202":[["-g_dgMjuGA0","Kral Şakir 202. Bölüm  Sosyal Sorumluluk"]],"204":[["KRlk4SJx7Ag","Kral Şakir 204. Bölüm - Aramızdaki Casus"]],"205":[["Go_GevZQf1c","Kral Şakir 205. Bölüm - Gelecek Minibüsü"]],"210":[["3-Q-tvm82zY","Kral Şakir 210. Bölüm - Biletler"]],"211":[["Pv8rJ0Xy4FQ","Kral Şakir 211. Bölüm - Fasulye Kulübü"]],"215":[["155t3_ujMSw","Kral Şakir 215. Bölüm - Sütlü Gevrek"]],"216":[["KT64ilJgXOY","Kral Şakir 216. Bölüm - Dedektifler ve Yazarlar"]],"217":[["2onCO38NdEs","Kral Şakir 217. Bölüm - Fizik Bozuldu"]],"219":[["sjBD5K7dDqg","Kral Şakir 219. Bölüm - Lahmacun Yağmuru"]],"222":[["Uw5QbNYmICI","Kral Şakir 222. Bölüm - Şakacı Eşek"]],"223":[["SLL3mW6-nfI","Kral Şakir 223. Bölüm - Bak Postacı Gelmiyor"]],"224":[["lMRna3YRdrs","Kral Şakir 224. Bölüm - Baba Necati"]],"225":[["srR-kU8n2xU","Kral Şakir 225. Bölüm - Belgesel"]],"226":[["Iqi5zXZ9DWo","Kral Şakir 226. Bölüm - Suçlu Kim?"]],"229":[["_dai53Hm48M","Kral Şakir 229. Bölüm - Şehrin Anahtarı"]],"230":[["uvL-FrvnVLs","Kral Şakir 230. Bölüm - Gözetleme Kulesi"]],"231":[["PcPssw3ZqaM","Kral Şakir 231. Bölüm - Zürafa Adası"]],"232":[["M6_3IgGG45w","Kral Şakir 232. Bölüm - Necati ile Karınca Remzi"]],"234":[["DrORAoyzxGM","Kral Şakir 234. Bölüm - Uçan Okul"]],"235":[["5SuYVBfL7mo","Kral Şakir 235. Bölüm - Kaçış Oyunu"]],"236":[["Q-_CbBUlPaU","Kral Şakir 236. Bölüm - Baykuş ve Bayankuş"]],"237":[["kSTkyofdLhc","Kral Şakir 237. Bölüm - Popüler Şakir"]],"238":[["ZuCbI-LDlSM","Kral Şakir 238. Bölüm - Yaşlı Remzi"]],"239":[["D2t-fSbfS_w","Kral Şakir 239. Bölüm - Tavşan ve Kaplumbağa"]],"240":[["arMUaF-1YEU","Kral Şakir 240. Bölüm - Tahmin Bot"]],"241":[["FUZitEtwjiI","Kral Şakir 241. Bölüm - Gölgeler Birliği"]],"242":[["3_DObhm1QIw","Kral Şakir 242. Bölüm - Üzgün Patates"]],"243":[["HrscitWmMsY","Kral Şakir 243. Bölüm - Uçan Ayı"]],"244":[["TxlXOLXN4BQ","Kral Şakir 244. Bölüm - Dedestar"]],"245":[["yRIllrrLlaA","Kral Şakir 245. Bölüm - Üç Muhteşem Dedektif"]],"246":[["ghq0RmN4_Bw","Kral Şakir 246. Bölüm - Bilimsiz Mirket"]],"247":[["z9xdDTCNDcQ","Kral Şakir 247. Bölüm - Papağan Tanju"]],"248":[["HdyWNCITL3M","Kral Şakir 248. Bölüm - Fındıkkıran"]],"249":[["fad2ht_DdiU","Kral Şakir 249. Bölüm - Patron Kim?"]],"250":[["Rkz4mBaPGaw","Kral Şakir 250. Bölüm - Anadolu Meydan Üçgeni"]],"251":[["1xpOI0uqcd8","Kral Şakir 251. Bölüm - İyilik Yarışı"]],"252":[["hQTcshKUl6E","Kral Şakir 252. Bölüm - Hazine Avı"]],"253":[["BMP3ipk9CWY","Kral Şakir 253. Bölüm - Fillerin Göçü"]],"254":[["svx2ASHL8xo","Kral Şakir 254. Bölüm - Zaman Polisi"]],"255":[["srMsgOwPqJY","Kral Şakir 255. Bölüm - Şekillerin Dünyası"]],"256":[["kFJjaNeYPQU","Kral Şakir 256. Bölüm - Su Savaşları"]],"257":[["jfIQ7v4saHM","Kral Şakir 257. Bölüm - Balon Balığı Bıdık"]],"258":[["KSH5d113cLc","Kral Şakir 258. Bölüm - Küskün Dostlar"]],"259":[["C1IXTzf3Uck","Kral Şakir 259. Bölüm - Dar Kazaklar"]],"260":[["8qZ454ZOXLM","Kral Şakir 260. Bölüm - Mirket Macerası"]],"261":[["UBiCakfn5Ak","Kral Şakir 261. Bölüm - Muhteşem Dedektifler Özel"]],"262":[["QtgH1u8Nhfw","Kral Şakir 262. Bölüm - Örümcek Lütfü"]],"263":[["CestSVSqcA0","Kral Şakir 263. Bölüm - Boyum Neden Uzamıyor?"]],"264":[["kKU158DOKFU","Kral Şakir 264. Bölüm - Veli Toplantısı"]],"267":[["49HrvE2SReE","Kral Şakir 267. Bölüm - Kelebek Muzlar"]],"269":[["9AjDp61rUrg","Kral Şakir 269. Bölüm - Kediler Ve Köpekler"]],"270":[["uQf_j-mJON8","Kral Şakir 270. Bölüm - Yemekler Ayaklandı"]],"271":[["OOId2rdLHuQ","Kral Şakir 271. Bölüm - Bilmeceler Diyarı"]],"272":[["X5Brf5odQHo","Kral Şakir 272. Bölüm  - Dünyayı Kurtaran Canan"]],"273":[["9g1iQcuwT5E","Kral Şakir 273. Bölüm  - Evet Ceketi"]],"274":[["DM8AWJNKn0o","Kral Şakir 274. Bölüm  - Bir Uzay Masalı"]],"275":[["vajSFMhIwGk","Kral Şakir 275. Bölüm  - Zebra Kek"]],"276":[["mdBh2_HKGMQ","Kral Şakir 276. Bölüm  - Sihirbaz Dedektif"]],"278":[["HwkI1UPbbTM","Kral Şakir 278. Bölüm  - Villa Uyuz"]],"279":[["FdUQ5p3Leus","Kral Şakir 279. Bölüm  - Vampir Köylü"]],"281":[["EQz1jpz7LM4","Kral Şakir 281. Bölüm - Bebek Patates"]],"282":[["5zLNyPditt0","Kral Şakir 282. Bölüm - Maraş Dondurması"]],"283":[["MTuDTZdLaCY","Kral Şakir 283. Bölüm - Peynir Mirket"]],"284":[["IXWLfNCBxYs","Kral Şakir 284. Bölüm - Bitmeyen Süt"]],"285":[["J4DT2v6yuEA","Kral Şakir 285. Bölüm - Tabelalar Çıldırdı!"]],"286":[["vaaB4hifSTY","Kral Şakir 286. Bölüm - Evcilik"]],"287":[["sp-yd8LEYOg","Kral Şakir 287. Bölüm - Dev Uzay Vantilatörü"]],"288":[["4c6yz7sggPk","Kral Şakir 288. Bölüm - Ters Necati"]],"289":[["xtIO0oFL8pE","Kral Şakir 289. Bölüm - Gazella Gazella"]],"290":[["RxgyHov7W2c","Kral Şakir 290. Bölüm - En Komik Kim?"]],"291":[["hsHjxCmtbBs","Kral Şakir 291. Bölüm - Karadeniz Macerası"]],"292":[["y9EGm6b2Kho","Kral Şakir 292. Bölüm - Yok Eden Esneme"]],"293":[["k61owSgRMrY","Kral Şakir 293. Bölüm - Kumpirin Beyin Kasası"]],"294":[["T9CxGOzCdWE","Kral Şakir 294. Bölüm - Muhtişim Didiktifler Turnuvada"]],"295":[["rdzZRIq0viI","Kral Şakir 295. Bölüm - Tek Başına Şakir"]],"300":[["OiQnphLs_Gc","Kral Şakir 300. Bölüm - Seyir Defteri"]],"309":[["d4vPq3r1IbI","Kral Şakir 309. Bölüm - Özgüven Tamiri"]],"320":[["LpNCgIAWL5I","Kral Şakir 320. Bölüm - Midyenin Sırrı"]],"323":[["InXfv5AScg0","Kral Şakir 323. Bölüm - Güneş Yamulması"]],"325":[["rR3DwYK1reA","Kral Şakir 325. Bölüm - Gerçeklik Küresi"]],"326":[["5_0b7TsJsIs","Kral Şakir 326. Bölüm - Hatalıysam Ara"]],"327":[["iTJ9CYwSVpA","Kral Şakir 327. Bölüm - Dürümün Yolu"]],"328":[["USP5oPxsjw0","Kral Şakir 328. Bölüm - Kulaktan Kulağa"]],"342":[["DY00ZQJ9AV0","Kral Şakir 342. Bölüm - Sürpriz Bozan"]]};
+
 var YT = "https://www.youtube.com/youtubei/v1";
-var WEB_CTX = { client: { clientName: "WEB", clientVersion: "2.20250101.00.00", hl: "tr", gl: "TR" } };
-var cache = { videos: null };
-
-function post(path, body, headers) {
-  return fetch(YT + path + "?prettyPrint=false", {
-    method: "POST",
-    headers: Object.assign({ "Content-Type": "application/json" }, headers || {}),
-    body: JSON.stringify(body)
-  }).then(function (r) { return r.json(); });
-}
-
-function walk(node, fn) {
-  if (!node || typeof node !== "object") return;
-  fn(node);
-  if (Array.isArray(node)) { for (var i = 0; i < node.length; i++) walk(node[i], fn); return; }
-  for (var k in node) walk(node[k], fn);
-}
-
-function resolveChannelId() {
-  if (CONFIG.CHANNEL_ID) return Promise.resolve(CONFIG.CHANNEL_ID);
-  return post("/navigation/resolve_url", {
-    context: WEB_CTX,
-    url: "https://www.youtube.com/" + CONFIG.CHANNEL_HANDLE
-  }).then(function (d) {
-    var id = d && d.endpoint && d.endpoint.browseEndpoint && d.endpoint.browseEndpoint.browseId;
-    if (!id) throw new Error("Kanal bulunamadı: " + CONFIG.CHANNEL_HANDLE);
-    return id;
-  });
-}
-
-function parseVideos(data, out, state) {
-  walk(data, function (n) {
-    if (n.videoRenderer && n.videoRenderer.videoId) {
-      var v = n.videoRenderer;
-      var title = v.title && v.title.runs ? v.title.runs.map(function (r) { return r.text; }).join("") : "";
-      var dur = 0;
-      var lt = v.lengthText && v.lengthText.simpleText;
-      if (lt) { var pp = lt.split(":"); for (var q = 0; q < pp.length; q++) dur = dur * 60 + Number(pp[q]); }
-      if (!state.seen[v.videoId]) { state.seen[v.videoId] = 1; out.push({ id: v.videoId, title: title, dur: dur }); }
-    }
-    if (n.continuationCommand && n.continuationCommand.token) state.token = n.continuationCommand.token;
-  });
-}
-
-function listVideos() {
-  if (cache.videos) return Promise.resolve(cache.videos);
-  var out = [], state = { seen: {}, token: null };
-  return resolveChannelId().then(function (channelId) {
-    // "Videolar" sekmesi
-    return post("/browse", { context: WEB_CTX, browseId: channelId, params: "EgZ2aWRlb3PyBgQKAjoA" });
-  }).then(function (first) {
-    parseVideos(first, out, state);
-    var page = 1;
-    function next() {
-      if (!state.token || page >= CONFIG.MAX_PAGES) return Promise.resolve();
-      var t = state.token; state.token = null; page++;
-      return post("/browse", { context: WEB_CTX, continuation: t }).then(function (d) {
-        parseVideos(d, out, state);
-        return next();
-      });
-    }
-    return next();
-  }).then(function () {
-    out.reverse(); // eskiden yeniye
-    cache.videos = out;
-    return out;
-  });
-}
-
 var DEBUG = [];
-
 var CLIENTS = [
   { ua: "com.google.android.apps.youtube.vr.oculus/1.60.19 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip",
     ctx: { clientName: "ANDROID_VR", clientVersion: "1.60.19", deviceMake: "Oculus", deviceModel: "Quest 3",
@@ -95,6 +16,14 @@ var CLIENTS = [
     ctx: { clientName: "IOS", clientVersion: "19.45.4", deviceModel: "iPhone16,2",
            osName: "iPhone", osVersion: "18.1.0.22B83", hl: "tr", gl: "TR" } }
 ];
+
+function post(path, body, headers) {
+  return fetch(YT + path + "?prettyPrint=false", {
+    method: "POST",
+    headers: Object.assign({ "Content-Type": "application/json" }, headers || {}),
+    body: JSON.stringify(body)
+  }).then(function (r) { return r.json(); });
+}
 
 function tryClient(videoId, c) {
   return post("/player", { context: { client: c.ctx }, videoId: videoId, contentCheckOk: true, racyCheckOk: true },
@@ -121,95 +50,46 @@ function getPlayable(videoId) {
   return next();
 }
 
-function tmdb(path) {
-  return fetch("https://api.themoviedb.org/3" + path + (path.indexOf("?") > -1 ? "&" : "?") +
-    "api_key=" + CONFIG.TMDB_API_KEY + "&language=tr-TR").then(function (r) { return r.json(); });
-}
-
-function isKralSakir(tmdbId) {
-  if (CONFIG.TMDB_IDS.indexOf(Number(tmdbId)) > -1) return Promise.resolve(true);
-  if (!CONFIG.TMDB_API_KEY) return Promise.resolve(false);
-  return tmdb("/tv/" + tmdbId).then(function (d) {
-    return /kral\s*şakir|king\s*shakir/i.test((d.name || "") + " " + (d.original_name || ""));
-  }).catch(function () { return false; });
-}
-
-function norm(s) {
-  return (s || "").toLowerCase().replace(/[^a-z0-9çğıöşü ]/g, " ").replace(/\s+/g, " ").trim();
-}
-
-function pickVideo(videos, tmdbId, season, episode) {
-  // 1) TMDB bölüm adıyla eşleştir  2) olmazsa sezon/bölüm sırasına göre tahmin et
-  var byName = Promise.resolve(null);
-  if (CONFIG.TMDB_API_KEY && season && episode) {
-    byName = tmdb("/tv/" + tmdbId + "/season/" + season + "/episode/" + episode).then(function (e) {
-      var name = norm(e && e.name);
-      if (!name) return null;
-      for (var i = 0; i < videos.length; i++) if (norm(videos[i].title).indexOf(name) > -1) return videos[i];
-      return null;
-    }).catch(function () { return null; });
-  }
-  return byName.then(function (hit) {
-    if (hit) return hit;
-    // Başlıkta "Sezon X Bölüm Y" geçiyorsa onu dene
-    var re = new RegExp("(?:^|\\D)" + season + "\\.?\\s*sezon.*?" + episode + "\\.?\\s*bölüm", "i");
-    for (var i = 0; i < videos.length; i++) if (re.test(videos[i].title)) return videos[i];
-    // Son çare: tüm videolar arasında sıralı tahmin (sezon başına ~26 bölüm)
-    var idx = ((season || 1) - 1) * 26 + ((episode || 1) - 1);
-    return videos[Math.min(idx, videos.length - 1)] || null;
-  });
-}
-
-function toStream(v, p, label) {
-  return {
-    name: "Kral Şakir",
-    title: label + " • " + p.quality,
-    url: p.url,
-    quality: p.quality,
-    headers: { "User-Agent": p.ua }
-  };
-}
-
 function diag(msg) {
   return [{ name: "Kral Şakir", title: "⚠ " + msg, url: "https://invalid.local/diag", quality: "diag" }];
 }
 
-function getStreams(tmdbId, mediaType, seasonNum, episodeNum) {
-  DEBUG = [];
-  return isKralSakir(tmdbId).then(function (ok) {
-    if (!ok) return CONFIG.DEBUG_SHOW_ID ? diag("Eşleşmedi. Bu sayfanın TMDB kimliği: " + tmdbId + " (" + mediaType + ")") : [];
-    return listVideos().then(function (videos) {
-      if (!videos.length) return diag("Kanalda video bulunamadı (" + CONFIG.CHANNEL_HANDLE + ")");
-      if (mediaType !== "tv") {
-        // Film sayfası: kanaldaki en uzun 3 videoyu (tam film olma ihtimali yüksek) seçenek olarak ver
-        var longest = videos.slice().sort(function (a, b) { return b.dur - a.dur; }).slice(0, 3);
-        return Promise.all(longest.map(function (v) {
-          return getPlayable(v.id).then(function (ps) {
-            return ps.slice(0, 2).map(function (p) { return toStream(v, p, v.title); });
-          });
-        })).then(function (lists) {
-          var all = [].concat.apply([], lists);
-          return all.length ? all : diag("Oynatma bağlantısı alınamadı: " + DEBUG.join(" | "));
-        });
-      }
-      var pick = pickVideo(videos, tmdbId, seasonNum, episodeNum);
-      return pick.then(function (v) {
-        if (!v) return diag("Bölüm eşleşmedi");
-        return getPlayable(v.id).then(function (ps) {
-          if (!ps.length) return diag("Oynatma bağlantısı alınamadı: " + DEBUG.join(" | "));
-          return ps.map(function (p) { return toStream(v, p, v.title); });
-        });
-      });
-    });
-  }).catch(function (e) {
-    var m = e && e.message ? e.message : String(e);
-    console.log("[KralSakir] hata: " + m);
-    return diag("Hata: " + m);
+function matches(tmdbId) {
+  return CONFIG.TMDB_IDS.indexOf(Number(tmdbId)) > -1 || /kralsakir/i.test(String(tmdbId));
+}
+
+function rank(list, ep) {
+  var re = new RegExp("(^|\\D)" + ep + "\\.\\s*B[öo]l[üu]m", "i");
+  return list.slice().sort(function (a, b) {
+    function score(t) { return (/uzun versiyon/i.test(t) ? 2 : 0) + (re.test(t) && !/bir arada|birlikte/i.test(t) ? 3 : 0); }
+    return score(b[1]) - score(a[1]);
   });
 }
 
+function getStreams(tmdbId, mediaType, seasonNum, episodeNum) {
+  DEBUG = [];
+  if (!matches(tmdbId)) {
+    return Promise.resolve(CONFIG.DEBUG_SHOW_ID ? diag("Eşleşmedi. TMDB kimliği: " + tmdbId + " (" + mediaType + ")") : []);
+  }
+  var ep = mediaType === "tv" ? Number(episodeNum) : 1;
+  var list = EPISODES[String(ep)];
+  if (!list) return Promise.resolve(diag(ep + ". bölüm için link yok"));
+  var picks = rank(list, ep).slice(0, CONFIG.MAX_PER_EPISODE);
+  return Promise.all(picks.map(function (v) {
+    return getPlayable(v[0]).then(function (ps) {
+      return ps.slice(0, 2).map(function (p) {
+        return { name: "Kral Şakir", title: v[1] + " • " + p.quality, url: p.url, quality: p.quality,
+                 headers: { "User-Agent": p.ua } };
+      });
+    });
+  })).then(function (lists) {
+    var all = [].concat.apply([], lists);
+    return all.length ? all : diag("Oynatma bağlantısı alınamadı: " + DEBUG.join(" | "));
+  }).catch(function (e) { return diag("Hata: " + (e && e.message ? e.message : e)); });
+}
+
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { getStreams: getStreams, listVideos: listVideos };
+  module.exports = { getStreams: getStreams };
 } else {
   global.getStreams = getStreams;
 }
