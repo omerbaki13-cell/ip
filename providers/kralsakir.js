@@ -7,7 +7,7 @@ var CONFIG = {
   // Biliyorsan doğrudan UC... kanal kimliğini yaz, handle çözümlemesi atlanır.
   CHANNEL_ID: "",
   // Nuvio'da Kral Şakir dizisinin TMDB kimlikleri (themoviedb.org/tv/XXXX adresindeki sayı).
-  TMDB_IDS: [204990],
+  TMDB_IDS: [204990, 985103],
   // TMDB_IDS boşsa isimle eşleştirmek için kendi TMDB anahtarını yazabilirsin.
   TMDB_API_KEY: "",
   // true iken eşleşmeyen her sayfada TMDB kimliğini kaynak olarak gösterir (teşhis için). Sorun bitince false yap.
@@ -51,7 +51,10 @@ function parseVideos(data, out, state) {
     if (n.videoRenderer && n.videoRenderer.videoId) {
       var v = n.videoRenderer;
       var title = v.title && v.title.runs ? v.title.runs.map(function (r) { return r.text; }).join("") : "";
-      if (!state.seen[v.videoId]) { state.seen[v.videoId] = 1; out.push({ id: v.videoId, title: title }); }
+      var dur = 0;
+      var lt = v.lengthText && v.lengthText.simpleText;
+      if (lt) { var pp = lt.split(":"); for (var q = 0; q < pp.length; q++) dur = dur * 60 + Number(pp[q]); }
+      if (!state.seen[v.videoId]) { state.seen[v.videoId] = 1; out.push({ id: v.videoId, title: title, dur: dur }); }
     }
     if (n.continuationCommand && n.continuationCommand.token) state.token = n.continuationCommand.token;
   });
@@ -177,9 +180,19 @@ function getStreams(tmdbId, mediaType, seasonNum, episodeNum) {
     if (!ok) return CONFIG.DEBUG_SHOW_ID ? diag("Eşleşmedi. Bu sayfanın TMDB kimliği: " + tmdbId + " (" + mediaType + ")") : [];
     return listVideos().then(function (videos) {
       if (!videos.length) return diag("Kanalda video bulunamadı (" + CONFIG.CHANNEL_HANDLE + ")");
-      var pick;
-      if (mediaType === "tv") pick = pickVideo(videos, tmdbId, seasonNum, episodeNum);
-      else pick = Promise.resolve(videos[0]);
+      if (mediaType !== "tv") {
+        // Film sayfası: kanaldaki en uzun 3 videoyu (tam film olma ihtimali yüksek) seçenek olarak ver
+        var longest = videos.slice().sort(function (a, b) { return b.dur - a.dur; }).slice(0, 3);
+        return Promise.all(longest.map(function (v) {
+          return getPlayable(v.id).then(function (ps) {
+            return ps.slice(0, 2).map(function (p) { return toStream(v, p, v.title); });
+          });
+        })).then(function (lists) {
+          var all = [].concat.apply([], lists);
+          return all.length ? all : diag("Oynatma bağlantısı alınamadı: " + DEBUG.join(" | "));
+        });
+      }
+      var pick = pickVideo(videos, tmdbId, seasonNum, episodeNum);
       return pick.then(function (v) {
         if (!v) return diag("Bölüm eşleşmedi");
         return getPlayable(v.id).then(function (ps) {
