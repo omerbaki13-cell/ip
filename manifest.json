@@ -1,12 +1,12 @@
 {
   "name": "Kral Şakir Nuvio Eklentisi",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "scrapers": [
     {
       "id": "kralsakir",
       "name": "Kral Şakir (YouTube)",
       "description": "Resmi Kral Şakir YouTube kanalındaki tüm videolar",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "author": "",
       "supportedTypes": ["movie", "tv"],
       "filename": "providers/kralsakir.js",
